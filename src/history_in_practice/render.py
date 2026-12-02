@@ -535,6 +535,7 @@ body.v-zh .pair .en,body.v-en .pair .zh{display:none}body.v-zh .pair,body.v-en .
 details{background:var(--card);padding:10px 16px;border-radius:8px}summary{cursor:pointer;color:var(--acc)}ol li{margin-bottom:8px}.q{font-weight:bold;border-left:3px solid var(--acc);padding-left:12px}
 .n{display:inline-block;min-width:1.6em;color:var(--mut);font-size:12px;vertical-align:2px}.dif{color:#b4552d;text-decoration:none;font-weight:bold}.difs li{font-size:16px}
 @media (max-width:760px){.pair{grid-template-columns:1fr;gap:6px}}"""
+    lab_tr = (T.get("label") or {}).get("zh") or "译文"
     out = [f'<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
            f'<title>{e(obj["title"]["zh"])}</title><style>{css}</style></head><body class="v-both"><main>',
            f'<p class="by">私人阅读 · 本地文件，不发布</p><h1>{e(obj["title"]["zh"])}<span class="en">{e(obj["title"]["en"])}</span></h1>',
@@ -546,7 +547,7 @@ details{background:var(--card);padding:10px 16px;border-radius:8px}summary{curso
                + '<details><summary>Introduction (English)</summary>' + "".join(f'<p class="en2">{e(t)}</p>' for t in obj["intro"]["en"].split("\n") if t.strip()) + "</details>")
     out.append('<h2>正文 · Text</h2><div class="tabs" role="group" aria-label="view">'
                '<button data-v="both" aria-pressed="true">对照</button><button data-v="zh" aria-pressed="false">中文</button>'
-               '<button data-v="en" aria-pressed="false">English</button></div>')
+               f'<button data-v="en" aria-pressed="false">English</button></div><p class="by">{"左：原文 · 右：" + e(lab_tr)}</p>')
     num = {x["p"]: i + 1 for i, x in enumerate(obj["passage"])}
     reps = {}
     for rp in obj.get("translation_reports") or []:
@@ -572,8 +573,25 @@ details{background:var(--card);padding:10px 16px;border-radius:8px}summary{curso
                    + '<details><summary>Questions (English)</summary>' + "".join(f'<p class="en2">{e(q)}</p>' for q in r["questions"]["en"]) + "</details>")
         out.append(f'<h2>参考角度</h2><details><summary>先自己想，再展开</summary><p>{e(r["angle"]["zh"])}</p><p class="en2">{e(r["angle"]["en"])}</p></details>'
                    f'<p class="by">问题和参考角度是编辑写的，不代表作者观点。</p>')
-    out.append(f'<h2>版本</h2><p class="by">原文：{e(W.get("edition") or "")}；{e(W.get("location") or "")}<br>'
-               f'中译：{e(T.get("by") or "")}；第 {T["paragraphs"][0]}–{T["paragraphs"][1]} 段<br>标题、导读、注释、问题为编辑所写；正文两种语言均照录原书。</p>')
+    if T.get("human"):
+        tr_line = f'中译：{e(T.get("by") or "")}；第 {T["paragraphs"][0]}–{T["paragraphs"][1]} 段<br>标题、导读、注释、问题为编辑所写；正文两种语言均照录原书。'
+    else:
+        tr_line = f'{"英文" if tr == "en" else "中文"}为 AI 译文（{e(T.get("by") or "")}），供对照；正文{"中文" if src == "zh" else "英文"}照录原书。标题、导读、注释、问题为编辑所写。'
+    out.append(f'<h2>版本</h2><p class="by">原书：{e(W.get("edition") or "")}；{e(W.get("location") or "")}<br>{tr_line}</p>')
     out.append("""</main><script>document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{
 document.body.className='v-'+b.dataset.v;document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-pressed',x===b))}));</script></body></html>""")
     return "\n".join(out)
+
+
+def reading_index(items: list[dict]) -> str:
+    """Local index of private reading pieces: [{title_zh, title_en, book, author, minutes, file, why}]."""
+    css = (":root{--bg:#faf8f4;--fg:#1f1d1a;--mut:#6f6a62;--acc:#7a5c3e;--card:#fff;--line:#e6e0d6}"
+           "@media (prefers-color-scheme:dark){:root{--bg:#181715;--fg:#ece8e1;--mut:#a39d93;--acc:#d2b48c;--card:#211f1c;--line:#33302b}}"
+           "body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.75 Georgia,'Songti SC','Noto Serif CJK SC',serif}"
+           "main{max-width:820px;margin:0 auto;padding:24px 16px 60px}h1{font-size:28px}a{color:var(--acc)}"
+           ".it{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:14px 0}"
+           ".it h2{font-size:20px;margin:0 0 4px}.m{color:var(--mut);font-size:14px}.w{font-size:15px;margin:8px 0 0}")
+    rows = "".join(f'<div class="it"><h2><a href="{e(i["file"])}">{e(i["title_zh"])}</a></h2><div class="m">{e(i["title_en"])}</div>'
+                   f'<div class="m">{e(i["author"])} ·《{e(i["book"])}》 · 中文约 {i["minutes"]} 分钟</div><p class="w">{e(i["why"])}</p></div>' for i in items)
+    return (f'<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'<title>私人选读</title><style>{css}</style></head><body><main><h1>私人选读</h1><p class="m">本地文件，不发布。{len(items)} 篇。</p>{rows}</main></body></html>')

@@ -503,8 +503,12 @@ def pair_check(passage: list[dict], src: str, tr: str) -> dict:
     med = sorted(ratios)[len(ratios) // 2] if ratios else 1
     for x, r in zip(passage, ratios):
         o, t = x[src], ENDNOTE.sub("", x[tr])
-        latin = [w for w in re.findall(r"[（(]([A-Za-z][A-Za-z .'’-]+)[）)]", t) if w.split()[-1] not in o]
-        nums_t = {n.replace(",", "") for n in re.findall(r"\d[\d,]*", t)}; nums_o = {n.replace(",", "") for n in re.findall(r"\d[\d,]*", o)} | spelled_numbers(o)
+        if not re.search(r"\w", o) and not re.search(r"\w", t):          # section separators (• • • / * * *)
+            rows.append({"p": x["p"], "tr_p": x["tr_p"], "separator": True}); continue
+        latin = [w for w in re.findall(r"[（(]([A-Za-z][A-Za-z .'’-]+)[）)]", t)
+                 if w.split()[-1] not in o and not re.fullmatch(r"[A-Z]{2,5}", w)]          # short acronyms (NBA) are often the translator's
+        t_n = re.sub(r"\d[\d,.]*\s*[万亿]", "", t)                                       # $2 million -> 200万: converted, not comparable
+        nums_t = {n.replace(",", "") for n in re.findall(r"\d[\d,]*", t_n)}; nums_o = {n.replace(",", "") for n in re.findall(r"\d[\d,]*", o)} | spelled_numbers(o)
         big = sorted(n for n in nums_t - nums_o if len(n) >= 3 and not (len(n) == 4 and n.startswith(("1", "2")) and n in o))
         row = {"p": x["p"], "tr_p": x["tr_p"], "ratio": round(r, 2), "latin_missing": latin, "numbers_only_in_translation": big}
         rows.append(row)
