@@ -39,6 +39,10 @@ class TranslationView(unittest.TestCase):
         self.assertFalse(any(x in t for t in texts for x in ("[1]", "编者题解", "甲者", "【")))
         self.assertEqual(b["img_mark"], "□")
 
+    def test_a_picture_someone_has_read_shows_as_its_character(self):
+        b = load(ANNOTATED, {"view": dict(VIEW, img_chars={"1.gif": "釱"})})
+        self.assertIn("甲于是出发，骑着釱马。", [p["text"] for p in b["paragraphs"]])
+
     def test_without_a_view_the_book_reads_as_before(self):
         plain = load(ANNOTATED, None)
         self.assertIn("甲者，古之人也[1]。", [p["text"] for p in plain["paragraphs"]])

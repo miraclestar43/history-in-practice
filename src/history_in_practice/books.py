@@ -185,9 +185,10 @@ def parse_txt(data: bytes) -> dict:
 
 class _Blocks(html.parser.HTMLParser):
     """Paragraph-level text from XHTML. Character references only; no scripts, no external anything."""
-    def __init__(self, img_mark: str | None = None):
+    def __init__(self, img_mark: str | None = None, img_chars: dict | None = None):
         super().__init__(convert_charrefs=True); self.out, self.buf, self.skip, self.tag = [], [], 0, None
         self.img_mark = img_mark                           # opt-in: an inline <img> (a rare character drawn as a picture) leaves this mark
+        self.img_chars = img_chars or {}                   # pictures someone has read: image file name -> the character
 
     def _flush(self):
         t = re.sub(r"\s+", " ", "".join(self.buf)).strip()
@@ -203,7 +204,8 @@ class _Blocks(html.parser.HTMLParser):
         elif tag == "br":
             self.buf.append(" ")
         elif tag == "img" and self.img_mark and not self.skip:
-            self.buf.append(self.img_mark)
+            src = posixpath.basename(dict(attrs).get("src") or "")
+            self.buf.append(self.img_chars.get(src, self.img_mark))
 
     def handle_endtag(self, tag):
         if tag in ("script", "style", "head", "title"):
@@ -274,7 +276,7 @@ def _header_zone(blocks):
     return zone + body, title
 
 
-def parse_epub(data: bytes, img_mark: str | None = None) -> dict:
+def parse_epub(data: bytes, img_mark: str | None = None, img_chars: dict | None = None) -> dict:
     try:
         zf = zipfile.ZipFile(io.BytesIO(data))
     except zipfile.BadZipFile as e:
@@ -302,7 +304,7 @@ def parse_epub(data: bytes, img_mark: str | None = None) -> dict:
         raw = _read(zf, href)
         if b"<!ENTITY" in raw[:4096]:
             raise BookError(f"entity declarations in {href[:60]} refused")
-        p = _Blocks(img_mark); p.feed(raw.decode("utf-8", errors="replace")); p.close(); p._flush()
+        p = _Blocks(img_mark, img_chars); p.feed(raw.decode("utf-8", errors="replace")); p.close(); p._flush()
         blocks = [(t, x) for t, x in p.out]
         text = " ".join(x for _, x in blocks)
         edge = si < 2 or si >= len(spine) - 3                # licence/credits/about pages sit at the ends
@@ -513,9 +515,9 @@ def parse_pdf(data: bytes) -> dict:
             "norm_sha256": hashlib.sha256(norm.encode()).hexdigest(), "chapters": chapters, "paragraphs": paras}
 
 
-def parse(path: Path, *, img_mark: str | None = None) -> dict:
+def parse(path: Path, *, img_mark: str | None = None, img_chars: dict | None = None) -> dict:
     data = Path(path).read_bytes(); suf = Path(path).suffix.lower()
-    b = parse_epub(data, img_mark) if suf == ".epub" else parse_pdf(data) if suf == ".pdf" else parse_txt(data)
+    b = parse_epub(data, img_mark, img_chars) if suf == ".epub" else parse_pdf(data) if suf == ".pdf" else parse_txt(data)
     b["file_sha256"] = hashlib.sha256(data).hexdigest(); b["bytes"] = len(data)
     return b
 
@@ -579,7 +581,7 @@ def load(path: Path, e: dict | None = None) -> dict:
     """A library book as the column reads it: the file parsed, then the library entry's view applied (picture-character
     mark, kept sections, plain-text headings). Every reader of a library book goes through here so paragraph numbers agree."""
     v = (e or {}).get("view") or {}
-    b = parse(path, img_mark=v.get("img_mark"))
+    b = parse(path, img_mark=v.get("img_mark"), img_chars=v.get("img_chars"))
     b["img_mark"] = v.get("img_mark")
     select_sections(b, v.get("sections"))
     return apply_headings(b, (e or {}).get("headings"))
