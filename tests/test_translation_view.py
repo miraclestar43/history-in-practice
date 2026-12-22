@@ -1,6 +1,5 @@
 """A human translation printed inside an annotated edition (【原文】/【注释】/【译文】) read as the column's text, and the
-local inbox for books the owner downloads by hand. LABELLED SYNTHETIC FIXTURES built here; the real-file run (the
-中国文史出版社《史记（全新足本·精注全译）》) is recorded in docs/VERNACULAR_SOURCES_20261109.md."""
+local inbox for books the owner downloads by hand. LABELLED SYNTHETIC FIXTURES built here; the real-file runs stay on the Pi (the owner's own books)."""
 import io, json, sys, tempfile, unittest, zipfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -85,10 +84,10 @@ class Inbox(unittest.TestCase):
 class Credit(unittest.TestCase):
     def test_byline_names_the_human_translator(self):
         obj = {"work": {"author": "Sima Qian", "author_zh": "司马迁", "title": "史记", "role": {"zh": "原著", "en": "original author"},
-                        "chapter_zh": "袁盎晁错列传第四十一", "translator": "石磊 主编（各篇译者书中未署名）",
-                        "translator_en": "modern Chinese translation, ed. Shi Lei", "original_language": "zh"}}
-        self.assertIn("司马迁 原著", render.byline(obj, "zh")); self.assertIn("白话译文：石磊 主编（各篇译者书中未署名）", render.byline(obj, "zh"))
-        self.assertIn("ed. Shi Lei", render.byline(obj, "en")); self.assertIn("AI translation", render.byline(obj, "en"))
+                        "chapter_zh": "某某列传第一", "translator": "某某 主编（各篇译者书中未署名）",
+                        "translator_en": "modern Chinese translation, ed. A. Editor", "original_language": "zh"}}
+        self.assertIn("司马迁 原著", render.byline(obj, "zh")); self.assertIn("白话译文：某某 主编（各篇译者书中未署名）", render.byline(obj, "zh"))
+        self.assertIn("ed. A. Editor", render.byline(obj, "en")); self.assertIn("AI translation", render.byline(obj, "en"))
 
 
 if __name__ == "__main__":
